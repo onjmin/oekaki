@@ -51,13 +51,6 @@ export const floodFill = (
  */
 export type FloodFillMaskOptions = {
 	/**
-	 * 色の許容誤差[0-255]
-	 *
-	 * アンチエイリアスの掛かった線画は境界の画素が中間色になるので、
-	 * 0のままだと線の内側に色が乗らない輪ができる。24前後が扱いやすい
-	 */
-	tolerance?: number;
-	/**
 	 * 塗り範囲を何画素ぶん膨らませるか
 	 *
 	 * 線画の下へ少しもぐり込ませて、線と塗りの間の隙間を消すためのもの。
@@ -87,7 +80,6 @@ export const floodFillMask = (
 	const x0 = Math.floor(startX);
 	const y0 = Math.floor(startY);
 	if (x0 < 0 || y0 < 0 || x0 >= width || y0 >= height) return null;
-	const tolerance = Math.max(0, options.tolerance ?? 0);
 	const grow = Math.max(0, Math.floor(options.grow ?? 0));
 
 	const start = (y0 * width + x0) * 4;
@@ -96,15 +88,18 @@ export const floodFillMask = (
 	const tb = data[start + 2];
 	const ta = data[start + 3];
 
+	// 完全一致だけを同じ色とみなす。色の近さで判定すると、見た目は別の色でも
+	// 数値が近い線（紺の輪とその中のグレーなど）を素通りして外へ漏れる。
+	// 線の縁の中間色との隙間は`grow`で埋める
 	const matches = (index: number): boolean => {
 		const a = data[index + 3];
 		// 透明どうしはRGBが何であれ同じ画素として扱う
-		if (ta === 0 || a === 0) return Math.abs(a - ta) <= tolerance;
+		if (ta === 0 || a === 0) return a === ta;
 		return (
-			Math.abs(data[index] - tr) <= tolerance &&
-			Math.abs(data[index + 1] - tg) <= tolerance &&
-			Math.abs(data[index + 2] - tb) <= tolerance &&
-			Math.abs(a - ta) <= tolerance
+			data[index] === tr &&
+			data[index + 1] === tg &&
+			data[index + 2] === tb &&
+			a === ta
 		);
 	};
 
